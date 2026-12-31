@@ -7,20 +7,26 @@ final class PreferencesStore: ObservableObject {
     }
 
     private let defaults: UserDefaults
-    private let key = "trackpadClicker.preferences.v1"
+    private let key = "trackpadClicker.preferences.v2"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        if let data = defaults.data(forKey: key),
+        let saved = defaults.data(forKey: key)
+        if let data = saved ?? defaults.data(forKey: "trackpadClicker.preferences.v1"),
            let decoded = try? JSONDecoder().decode(AppPreferences.self, from: data) {
             var migrated = decoded
             migrated.bindings.removeValue(forKey: .threeFingerLongTouch)
             // Migrate the original, overly strict default while preserving values
             // that the user has deliberately adjusted.
-            if abs(migrated.tapDuration - 0.28) < 0.000_001 {
-                migrated.tapDuration = 0.36
+            if (saved == nil && abs(migrated.tapDuration - 0.28) < 0.000_001)
+                || !AppPreferences.tapDurationRange.contains(migrated.tapDuration) {
+                migrated.tapDuration = AppPreferences.defaultTapDuration
+            }
+            if !AppPreferences.movementToleranceRange.contains(migrated.movementTolerance) {
+                migrated.movementTolerance = AppPreferences.defaultMovementTolerance
             }
             value = migrated
+            if saved == nil || migrated != decoded { save() }
         } else {
             value = AppPreferences()
         }
@@ -37,8 +43,13 @@ final class PreferencesStore: ObservableObject {
         value.bindings[gesture] = binding
     }
 
-    func setApplication(_ application: ApplicationTarget?, for gesture: GestureKind) {
+    func setApplication(_ application: ApplicationTarget, for gesture: GestureKind) {
         var binding = value.binding(for: gesture)
+        // Replacing the target of a paused shortcut must leave it paused.
+        if binding.action != .openApplication || binding.application == nil {
+            binding.isEnabled = true
+        }
+        binding.action = .openApplication
         binding.application = application
         value.bindings[gesture] = binding
     }

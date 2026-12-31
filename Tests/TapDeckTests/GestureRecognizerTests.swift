@@ -20,7 +20,7 @@ struct GestureRecognizerTests {
         #expect(log.entries.isEmpty)
         log.setEnabled(true)
         log.record("手勢", "三指輕點")
-        #expect(log.plainText.contains("三指輕點"))
+        #expect(ActivityLog.plainText(for: log.entries).contains("三指輕點"))
         #expect(ActivityLog(defaults: defaults).isEnabled)
         log.setEnabled(false)
         let count = log.entries.count
@@ -435,5 +435,139 @@ struct GestureRecognizerTests {
         #expect(AppDelegate.isLoginItemLaunchEvent(loginEvent))
         #expect(!AppDelegate.isLoginItemLaunchEvent(explicitOpenEvent))
         #expect(!AppDelegate.isLoginItemLaunchEvent(nil))
+    }
+
+    @Test func palmContactDoesNotBlockTheNextTap() {
+        var recognizer = GestureRecognizer()
+        _ = recognizer.process(frame: frame(1, count: 5))
+        _ = recognizer.process(frame: frame(1.01, count: 3))
+        #expect(recognizer.physicalClick(fingerCount: 3, timestamp: 1.02) == nil)
+        #expect(recognizer.process(frame: frame(1.05, count: 0)).isEmpty)
+        _ = recognizer.process(frame: frame(2, count: 3))
+        _ = recognizer.process(frame: frame(2.05, count: 0))
+        #expect(recognizer.process(frame: frame(2.06, count: 0)).first?.gesture == .threeFingerTap)
+    }
+
+    @Test func malformedContactsCannotTriggerAnAction() {
+        var duplicate = frame(1, count: 3)
+        duplicate.touches[1].id = duplicate.touches[0].id
+        var invalidCoordinate = frame(1, count: 2)
+        invalidCoordinate.touches[0].y = .nan
+        for badFrame in [duplicate, invalidCoordinate] {
+            var recognizer = GestureRecognizer()
+            #expect(!badFrame.hasValidContacts)
+            _ = recognizer.process(frame: badFrame)
+            _ = recognizer.process(frame: frame(1.05, count: 2))
+            _ = recognizer.process(frame: frame(1.1, count: 0))
+            #expect(recognizer.process(frame: frame(1.2, count: 0)).isEmpty)
+        }
+    }
+
+    @Test func staleLiftAndInvalidTimestampsCannotChangeContactState() {
+        var gate = TouchFrameDeliveryGate()
+        let delivered = [
+            frame(12, count: 3), frame(.infinity, count: 0), frame(.nan, count: 0),
+            frame(11.99, count: 0), frame(12.001, count: 3), frame(12.002, count: 0)
+        ].map { gate.shouldDeliver($0) }
+        #expect(delivered == [true, false, false, false, false, true])
+    }
+
+    @Test func singleLiftCanBeConfirmedOnceAfterTheStreamGoesSilent() {
+        var recognizer = GestureRecognizer()
+        let lift = frame(1.35, count: 0)
+        _ = recognizer.process(frame: frame(1, count: 4))
+        #expect(recognizer.process(frame: lift).isEmpty)
+        #expect(recognizer.awaitingLiftConfirmation)
+        #expect(recognizer.process(frame: lift).first?.gesture == .fourFingerTap)
+        #expect(!recognizer.awaitingLiftConfirmation)
+        #expect(recognizer.process(frame: lift).isEmpty)
+    }
+
+    @Test func sensitivityResetPreservesBindingsAndOtherOptions() {
+        var preferences = AppPreferences()
+        preferences.hapticFeedback = false
+        preferences.bindings[.fourFingerTap]?.action = .rightClick
+        let expected = preferences
+        preferences.tapDuration = 0.21
+        preferences.movementTolerance = 0.088
+        preferences.resetSensitivity()
+        #expect(preferences == expected)
+    }
+
+    @Test func incompleteAppBindingsDoNotInterceptClicks() {
+        var preferences = AppPreferences()
+        #expect(preferences.activeGestureCount == 4)
+        preferences.bindings[.threeFingerClick] = .init(isEnabled: true, action: .openApplication)
+        preferences.bindings[.fourFingerTap] = .init(isEnabled: true, action: .none)
+        #expect(!preferences.binding(for: .threeFingerClick).isActive)
+        #expect(preferences.activeGestureCount == 2)
+    }
+
+    @Test @MainActor func assigningAnAppEnablesTheShortcutAndReplacingItPreservesPause() throws {
+        let suite = "TapDeckTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = PreferencesStore(defaults: defaults)
+        let first = ApplicationTarget(path: "/Applications/First.app", displayName: "First")
+        let second = ApplicationTarget(path: "/Applications/Second.app", displayName: "Second")
+        store.setApplication(first, for: .twoFingerClick)
+        #expect(store.binding(for: .twoFingerClick).isActive)
+        store.update(.twoFingerClick, enabled: false)
+        store.setApplication(second, for: .twoFingerClick)
+        let reloaded = PreferencesStore(defaults: defaults)
+        #expect(reloaded.binding(for: .twoFingerClick) == .init(
+            isEnabled: false, action: .openApplication, application: second
+        ))
+    }
+
+    @Test @MainActor func noActiveBindingsAndPausedRecognitionHaveDistinctStatus() throws {
+        let suite = "TapDeckTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = PreferencesStore(defaults: defaults)
+        store.value.bindings.removeAll()
+        let coordinator = GestureCoordinator(preferences: store)
+        coordinator.refresh()
+        #expect(coordinator.status == .unconfigured)
+        store.value.isEnabled = false
+        coordinator.refresh()
+        #expect(coordinator.status == .stopped)
+    }
+
+    @Test @MainActor func deliberateDurationSurvivesMigrationAndRelaunch() throws {
+        let suite = "TapDeckTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var legacy = AppPreferences()
+        legacy.tapDuration = 0.28
+        legacy.movementTolerance = -1
+        legacy.bindings[.threeFingerTap]?.action = .rightClick
+        defaults.set(try JSONEncoder().encode(legacy), forKey: "trackpadClicker.preferences.v1")
+        let first = PreferencesStore(defaults: defaults)
+        #expect(first.value.tapDuration == 0.36)
+        #expect(first.value.movementTolerance == 0.045)
+        first.value.tapDuration = 0.28
+        let second = PreferencesStore(defaults: defaults)
+        #expect(second.value.tapDuration == 0.28)
+        #expect(second.binding(for: .threeFingerTap).action == .rightClick)
+    }
+
+    @Test @MainActor func logSearchMatchesCategoriesAndMessagesAndExportsOnlyMatches() throws {
+        let suite = "TapDeckTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let log = ActivityLog(defaults: defaults)
+        log.setEnabled(true)
+        log.clear()
+        log.record("Gesture", "三指輕點")
+        log.record("Power", "Wake")
+        let matches = log.entries(matching: "  gesture ")
+        #expect(matches.count == 1)
+        #expect(log.entries(matching: "輕點").first?.id == matches.first?.id)
+        #expect(log.entries(matching: "  ").count == 2)
+        #expect(log.entries(matching: "missing").isEmpty)
+        let text = ActivityLog.plainText(for: matches)
+        #expect(text.contains("三指輕點"))
+        #expect(!text.contains("Wake"))
     }
 }

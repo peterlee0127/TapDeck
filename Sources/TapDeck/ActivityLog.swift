@@ -48,7 +48,15 @@ final class ActivityLog: ObservableObject {
 
     func clear() { entries.removeAll() }
 
-    var plainText: String {
+    func entries(matching query: String) -> [Entry] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return entries }
+        return entries.filter {
+            $0.category.localizedStandardContains(term) || $0.message.localizedStandardContains(term)
+        }
+    }
+
+    static func plainText(for entries: [Entry]) -> String {
         entries.map {
             "\($0.date.formatted(date: .numeric, time: .standard)) [\($0.category)] \($0.message)"
         }.joined(separator: "\n")

@@ -5,27 +5,20 @@ enum LaunchAtLoginController {
 #if DEBUG
         false
 #else
-        true
+        Bundle.main.bundleURL.pathExtension == "app"
 #endif
     }
 
-    static func setEnabled(_ enabled: Bool) {
-#if DEBUG
-        // Never register an app launched from Xcode's DerivedData as a login item.
-        // Debug and release builds also use different bundle identifiers, but this
-        // guard prevents a development path from being persisted at all.
-        return
-#else
-        do {
-            if enabled {
-                try SMAppService.mainApp.register()
-            } else {
-                try SMAppService.mainApp.unregister()
-            }
-        } catch {
-            // The UI remains usable when running as a raw SwiftPM executable; registration
-            // becomes available once built as the included .app bundle.
+    static var status: SMAppService.Status {
+        isAvailable ? SMAppService.mainApp.status : .notRegistered
+    }
+
+    static func setEnabled(_ enabled: Bool) throws {
+        guard isAvailable else { return }
+        if enabled {
+            try SMAppService.mainApp.register()
+        } else {
+            try SMAppService.mainApp.unregister()
         }
-#endif
     }
 }

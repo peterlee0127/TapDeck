@@ -13,13 +13,13 @@
     <div class="preview-controls">
       <label><input id="screen-gestures" type="radio" name="screenshot" checked><span>Gestures</span></label>
       <label><input id="screen-test" type="radio" name="screenshot"><span>Test</span></label>
-      <label><input id="screen-advanced" type="radio" name="screenshot"><span>Advanced</span></label>
+      <label><input id="screen-diagnostics" type="radio" name="screenshot"><span>Diagnostics</span></label>
       <span class="preview-label" aria-hidden="true">THE ACTUAL APP ↓</span>
     </div>
     {{ range slice
-      (dict "id" "gestures" "image" "gesture-settings.png" "alt" "TapDeck settings. Three-finger tap and click are enabled and assigned to Middle Click." "caption" "Enable a gesture. Pick its action. That’s the whole setup.")
+      (dict "id" "gestures" "image" "gesture-settings.png" "alt" "TapDeck settings. Three-finger tap and click are enabled and assigned to Middle Click." "caption" "Choose an action to enable a gesture. Switch it off to keep the assignment for later.")
       (dict "id" "test" "image" "gesture-test.png" "alt" "The Gesture Test page, with a live trackpad contact visualizer and recognition results." "caption" "Check what the app recognizes without running any actions.")
-      (dict "id" "advanced" "image" "advanced-settings.png" "alt" "Advanced settings for tap duration, movement tolerance, haptic feedback, and Launch at Login." "caption" "Adjust how long a tap lasts and how much your fingers can move.")
+      (dict "id" "diagnostics" "image" "activity-log.png" "alt" "Diagnostics showing gesture detections in the optional activity log." "caption" "Search the session log by category or event and copy the matching entries.")
     }}
       {{ $source := resources.Get (printf "images/screenshots/%s" .image) }}
       {{ $large := $source.Resize "1600x webp q85" }}
@@ -29,11 +29,11 @@
         <figcaption>{{ .caption }}</figcaption>
       </figure>
     {{ end }}
-    <p class="screenshot-note">English development build shown. Accessibility permission is not enabled in the screenshots.</p>
+    <p class="screenshot-note">Development build shown with sample gestures and log entries.</p>
   </fieldset>
 </section>
 
-<div class="product-notes wrap"><p>Written in Swift & SwiftUI.</p><p>No network requests or analytics.</p><p>No Dock or menu bar icon.</p></div>
+<div class="product-notes wrap"><p>Written in Swift & SwiftUI.</p><p>No network requests or analytics.</p><p>Optional menu bar icon.</p></div>
 
 <section class="defaults wrap ruled-section" id="features" aria-labelledby="defaults-title">
   <div class="section-intro"><p class="overline">GESTURES</p><h2 id="defaults-title">Start here.<br> Make it yours.</h2><p>These bindings work out of the box. Change each one to a mouse click, a workspace action, or an app you use every day.</p><p class="minor-note">Two-finger gestures start disabled, so your usual macOS controls stay familiar.</p></div>
@@ -64,8 +64,8 @@
     <details><summary>Can I map a gesture to an app?<span aria-hidden="true">+</span></summary><p>Yes. Select “Open or Switch to App” in a gesture’s action menu, then choose an application. TapDeck opens it if needed, or brings its windows forward if it is already running. You can also choose Left, Middle, or Right Click, Quick Look, Mission Control, App Exposé, or Show Desktop.</p></details>
     <details><summary>What if three fingers also trigger Look Up?<span aria-hidden="true">+</span></summary><p>Turn off “Look up & data detectors” in macOS Trackpad settings, or disable the three-finger tap in TapDeck. Each gesture can be enabled or disabled independently.</p></details>
     <details><summary>Does anything leave my Mac?<span aria-hidden="true">+</span></summary><p>No. Touch processing, preferences, and optional activity logs stay on your Mac. The app has no networking code, analytics, or cloud dependency. Activity logging is off by default.</p></details>
-    <details><summary>How do I quit the background app?<span aria-hidden="true">+</span></summary><p>Reopen TapDeck from Finder or Spotlight, then choose Advanced Settings → More → Quit App.</p></details>
-    <details><summary>Why isn’t it on the Mac App Store?<span aria-hidden="true">+</span></summary><p>Global multi-finger recognition uses Apple’s private MultitouchSupport framework, so the app is distributed directly through GitHub. macOS updates can affect recognition; check the release notes when updating your system.</p></details>
+    <details><summary>How do I quit the background app?<span aria-hidden="true">+</span></summary><p>Choose Quit TapDeck from the menu bar icon, or reopen TapDeck from Finder or Spotlight and press ⌘Q.</p></details>
+    <details><summary>Why isn’t it on the Mac App Store?<span aria-hidden="true">+</span></summary><p>Global multi-finger recognition uses Apple’s private MultitouchSupport framework, so the app is distributed directly through GitHub. macOS updates can affect recognition. Check the release notes when updating your system.</p></details>
   </div>
 </section>
 {{ end }}

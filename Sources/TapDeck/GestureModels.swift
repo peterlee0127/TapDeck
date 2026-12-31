@@ -49,17 +49,17 @@ enum GestureKind: String, CaseIterable, Codable, Identifiable, Sendable {
         }
     }
 
-    var symbol: String {
+    var fingerCount: Int {
         switch self {
-        case .twoFingerClick: "hand.point.up.left.fill"
-        case .twoFingerTap: "hand.tap.fill"
-        case .threeFingerClick: "hand.point.up.left.fill"
-        case .threeFingerTap: "hand.tap.fill"
-        case .threeFingerLongTouch: "hand.raised.slash.fill"
-        case .fourFingerClick: "hand.point.up.braille.fill"
-        case .fourFingerTap: "hand.raised.fingers.spread.fill"
-        case .oneFingerForceTouch: "hand.press.fill"
+        case .oneFingerForceTouch: 1
+        case .twoFingerTap, .twoFingerClick: 2
+        case .threeFingerTap, .threeFingerClick, .threeFingerLongTouch: 3
+        case .fourFingerTap, .fourFingerClick: 4
         }
+    }
+
+    var isTap: Bool {
+        self == .twoFingerTap || self == .threeFingerTap || self == .fourFingerTap
     }
 }
 
@@ -109,6 +109,12 @@ struct GestureBinding: Codable, Equatable, Sendable {
     var isEnabled: Bool
     var action: GestureAction
     var application: ApplicationTarget? = nil
+
+    var isConfigured: Bool {
+        action != .none && (action != .openApplication || application != nil)
+    }
+
+    var isActive: Bool { isEnabled && isConfigured }
 }
 
 struct ApplicationTarget: Codable, Equatable, Sendable {
@@ -118,10 +124,14 @@ struct ApplicationTarget: Codable, Equatable, Sendable {
 }
 
 struct AppPreferences: Codable, Equatable, Sendable {
+    static let tapDurationRange = 0.18...0.55
+    static let movementToleranceRange = 0.015...0.09
+    static let defaultTapDuration = 0.36
+    static let defaultMovementTolerance = 0.045
+
     var isEnabled = true
-    var launchAtLogin = false
-    var tapDuration = 0.36
-    var movementTolerance = 0.045
+    var tapDuration = defaultTapDuration
+    var movementTolerance = defaultMovementTolerance
     var hapticFeedback = true
     var bindings: [GestureKind: GestureBinding] = [
         .twoFingerClick: .init(isEnabled: false, action: .none),
@@ -136,6 +146,19 @@ struct AppPreferences: Codable, Equatable, Sendable {
     func binding(for gesture: GestureKind) -> GestureBinding {
         bindings[gesture] ?? .init(isEnabled: false, action: .none)
     }
+
+    var activeGestureCount: Int {
+        GestureKind.allCases.count { binding(for: $0).isActive }
+    }
+
+    var usesDefaultSensitivity: Bool {
+        tapDuration == Self.defaultTapDuration && movementTolerance == Self.defaultMovementTolerance
+    }
+
+    mutating func resetSensitivity() {
+        tapDuration = Self.defaultTapDuration
+        movementTolerance = Self.defaultMovementTolerance
+    }
 }
 
 struct TouchPoint: Sendable, Equatable {
@@ -148,4 +171,13 @@ struct TouchPoint: Sendable, Equatable {
 struct TouchFrame: Sendable, Equatable {
     var timestamp: Double
     var touches: [TouchPoint]
+
+    var hasValidContacts: Bool {
+        for (index, touch) in touches.enumerated() {
+            if !touch.x.isFinite || !touch.y.isFinite || touches[..<index].contains(where: { $0.id == touch.id }) {
+                return false
+            }
+        }
+        return true
+    }
 }

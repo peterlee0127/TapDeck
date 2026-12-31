@@ -42,9 +42,7 @@ final class MenuBarController: NSObject, ObservableObject, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         let model = AppModel.shared
-        let status = model.coordinator.isTesting
-            ? L10n.string("status.testing", "Testing")
-            : model.coordinator.status.title
+        let status = model.coordinator.statusTitle
 
         menu.removeAllItems()
         let statusLabel = NSMenuItem(title: status, action: nil, keyEquivalent: "")
@@ -58,6 +56,11 @@ final class MenuBarController: NSObject, ObservableObject, NSMenuDelegate {
             action: #selector(toggleRecognition)
         )
         recognition.state = model.preferences.value.isEnabled ? .on : .off
+        recognition.isEnabled = !model.coordinator.isTesting
+        if model.coordinator.status == .noTrackpad || model.coordinator.status == .eventMonitorUnavailable {
+            addItem(to: menu, title: L10n.string("common.reconnect", "Reconnect"),
+                    action: #selector(reconnect))
+        }
 
         addItem(to: menu, title: L10n.string("menu.open_settings", "Open Settings…"),
                 action: #selector(openSettings), key: ",")
@@ -81,6 +84,7 @@ final class MenuBarController: NSObject, ObservableObject, NSMenuDelegate {
         model.coordinator.refresh()
     }
 
+    @objc private func reconnect() { AppModel.shared.coordinator.reconnect() }
     @objc private func openSettings() { showSettings?() }
     @objc private func hideIcon() { isVisible = false }
     @objc private func quit() { NSApp.terminate(nil) }

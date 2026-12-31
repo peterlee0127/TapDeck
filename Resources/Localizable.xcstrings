@@ -171,6 +171,40 @@
         }
       }
     },
+    "activity_log.clear_all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear Entire Log"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除全部紀錄"
+          }
+        }
+      }
+    },
+    "activity_log.clear_search" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear Search"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除搜尋"
+          }
+        }
+      }
+    },
     "activity_log.column.category" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -252,6 +286,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "複製全部"
+          }
+        }
+      }
+    },
+    "activity_log.copy_matches" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Matches"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拷貝搜尋結果"
           }
         }
       }
@@ -341,6 +392,23 @@
         }
       }
     },
+    "activity_log.no_results" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Matching Events"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到相符的事件"
+          }
+        }
+      }
+    },
     "activity_log.paused" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -388,6 +456,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最多保留本次開啟程式的最近 1,000 筆事件。"
+          }
+        }
+      }
+    },
+    "activity_log.search" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search categories or events"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜尋類別或事件"
           }
         }
       }
@@ -563,18 +648,18 @@
       }
     },
     "advanced.restore_defaults" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Restore All Defaults"
+            "value" : "Reset Gesture Settings"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "回復所有預設值"
+            "value" : "重設手勢設定"
           }
         }
       }
@@ -835,35 +920,35 @@
       }
     },
     "dialog.restore_defaults.message" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "All gestures, actions, and sensitivity settings will return to their original values."
+            "value" : "This will restore gesture recognition, actions, sensitivity, and haptic feedback. Login and menu bar settings will stay as they are."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "所有手勢、動作與敏感度設定都會回到初始狀態。"
+            "value" : "手勢辨識、動作、靈敏度和觸覺回饋將恢復預設值。登入與選單列設定會保持不變。"
           }
         }
       }
     },
     "dialog.restore_defaults.title" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Restore All Defaults?"
+            "value" : "Reset Gesture Settings?"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "回復所有預設值？"
+            "value" : "重設手勢設定？"
           }
         }
       }
@@ -903,18 +988,18 @@
       }
     },
     "footer.gesture_explanation" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Taps trigger after a quick touch and release; physical clicks require pressing the trackpad down."
+            "value" : "Tap by touching and lifting quickly. For a click, press down until you feel the trackpad click."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "輕點會在快速碰觸後放開時觸發；實體按壓必須真正按下觸控板。"
+            "value" : "輕點時，手指碰觸後立即放開。實體按壓時，請按下觸控板直到感覺到回饋。"
           }
         }
       }
@@ -1259,6 +1344,23 @@
         }
       }
     },
+    "gesture.choose_first" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose an action to enable this gesture."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先選擇動作以啟用此手勢。"
+          }
+        }
+      }
+    },
     "gesture.force_touch.subtitle" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1527,6 +1629,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "雙指輕點"
+          }
+        }
+      }
+    },
+    "gestures.assignment_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose an action to enable a gesture. Turn it off to keep the assignment for later."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇動作即可啟用手勢。關閉手勢後，仍會保留設定的動作。"
+          }
+        }
+      }
+    },
+    "gestures.enabled_count" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d of %d enabled"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已啟用 %d / %d 個"
           }
         }
       }
@@ -1990,6 +2126,40 @@
         }
       }
     },
+    "login.approval" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow TapDeck in Login Items…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在「登入項目」中允許 TapDeck…"
+          }
+        }
+      }
+    },
+    "login.unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Launch at Login requires the release app."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有正式版 App 支援登入時啟動。"
+          }
+        }
+      }
+    },
     "menu.enable_gestures" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2331,18 +2501,18 @@
       }
     },
     "permission.message" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This permission is used only to emit mouse and keyboard actions. Touch data never leaves this Mac."
+            "value" : "Allow TapDeck in Privacy & Security → Accessibility to recognize clicks and send your chosen actions."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此權限只用來輸出滑鼠與鍵盤動作；觸控資料不會離開這台 Mac。"
+            "value" : "請在「隱私權與安全性」→「輔助使用」中允許 TapDeck 辨識點按並執行指定動作。"
           }
         }
       }
@@ -2466,6 +2636,23 @@
         }
       }
     },
+    "sensitivity.reset" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset Sensitivity"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重設靈敏度"
+          }
+        }
+      }
+    },
     "settings.group.launch_and_display" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2500,6 +2687,23 @@
         }
       }
     },
+    "settings.reopen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open TapDeck from Finder or Spotlight to return to Settings."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從 Finder 或 Spotlight 開啟 TapDeck，即可返回設定。"
+          }
+        }
+      }
+    },
     "settings.show_menu_bar_icon" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2513,6 +2717,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在選單列顯示"
+          }
+        }
+      }
+    },
+    "status.choose_action" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose an action and turn on a gesture to start listening."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇動作並開啟至少一個手勢，即可開始辨識。"
           }
         }
       }
@@ -2569,7 +2790,7 @@
       }
     },
     "status.listening" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2580,7 +2801,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在聆聽手勢"
+            "value" : "正在辨識手勢"
           }
         }
       }
@@ -2636,6 +2857,23 @@
         }
       }
     },
+    "status.resume" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "繼續辨識"
+          }
+        }
+      }
+    },
     "status.stopped" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2683,6 +2921,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在測試手勢"
+          }
+        }
+      }
+    },
+    "status.unconfigured" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Active Gestures"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未啟用任何手勢"
           }
         }
       }
@@ -2751,6 +3006,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保持接觸或完成按壓來測試手勢。"
+          }
+        }
+      }
+    },
+    "test.count" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recognized %d times"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已辨識 %d 次"
+          }
+        }
+      }
+    },
+    "test.disabled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已關閉"
           }
         }
       }

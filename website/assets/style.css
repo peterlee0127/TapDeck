@@ -56,9 +56,9 @@ h3 { font-size: 1rem; font-weight: 600; line-height: 1.4; letter-spacing: -.015e
 .app-shot img { border-radius: 9px; width: 100%; }
 .app-shot figcaption { font-size: .75rem; margin-top: 1.15rem; }
 .screenshot-note { font-size: .6rem; color: var(--muted); margin-top: .35rem; max-width: 530px; }
-.shot-test, .shot-advanced { display: none; }
-.app-preview:has(#screen-test:checked) .shot-gestures, .app-preview:has(#screen-advanced:checked) .shot-gestures { display: none; }
-.app-preview:has(#screen-test:checked) .shot-test, .app-preview:has(#screen-advanced:checked) .shot-advanced { display: block; animation: appear 140ms ease-out; }
+.shot-test, .shot-diagnostics { display: none; }
+.app-preview:has(#screen-test:checked) .shot-gestures, .app-preview:has(#screen-diagnostics:checked) .shot-gestures { display: none; }
+.app-preview:has(#screen-test:checked) .shot-test, .app-preview:has(#screen-diagnostics:checked) .shot-diagnostics { display: block; animation: appear 140ms ease-out; }
 .product-notes { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem 2rem; padding-block: 1.2rem; border-top: 1px solid var(--line); font-size: .72rem; color: var(--muted); }
 .ruled-section { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.6fr); gap: 3rem; padding-block: 5rem; border-top: 1px solid var(--line); }
 .section-intro > p:not(.overline) { max-width: 315px; color: var(--muted); font-size: .9rem; margin-top: 1.3rem; }

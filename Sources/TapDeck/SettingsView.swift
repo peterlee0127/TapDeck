@@ -1,5 +1,6 @@
 import AppKit
 import QuartzCore
+import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -11,6 +12,8 @@ struct SettingsView: View {
     @EnvironmentObject private var menuBar: MenuBarController
 
     @AppStorage("settings.selectedPage") private var selectedPage = SettingsPage.settings
+    @State private var loginStatus = LaunchAtLoginController.status
+    @State private var loginError: String?
     @State private var settingsWindow: NSWindow?
     @State private var showsPermissionResetConfirmation = false
     @State private var showsRestoreDefaultsConfirmation = false
@@ -26,8 +29,8 @@ struct SettingsView: View {
 
         var windowHeight: CGFloat {
             switch self {
-            case .general: 330
-            case .settings, .test, .diagnostics: 680
+            case .general: 385
+            case .settings, .test, .diagnostics: 660
             }
         }
 
@@ -83,6 +86,9 @@ struct SettingsView: View {
             coordinator.setTesting(false)
             NSApp.setActivationPolicy(.accessory)
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            loginStatus = LaunchAtLoginController.status
+        }
         .onChange(of: selectedPage) { _, page in
             coordinator.setTesting(page == .test)
         }
@@ -112,7 +118,7 @@ struct SettingsView: View {
             ))
         }
         .alert(
-            L10n.string("dialog.restore_defaults.title", "Restore All Defaults?"),
+            L10n.string("dialog.restore_defaults.title", "Reset Gesture Settings?"),
             isPresented: $showsRestoreDefaultsConfirmation
         ) {
             Button(L10n.string("dialog.restore_defaults.action", "Restore Defaults"), role: .destructive) {
@@ -123,7 +129,7 @@ struct SettingsView: View {
         } message: {
             Text(L10n.string(
                 "dialog.restore_defaults.message",
-                "All gestures, actions, and sensitivity settings will return to their original values."
+                "This will restore gesture recognition, actions, sensitivity, and haptic feedback. Login and menu bar settings will stay as they are."
             ))
         }
         .alert(
@@ -168,36 +174,41 @@ struct SettingsView: View {
     private var settingsPage: some View {
         SettingsPane {
             statusContent
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text(L10n.string("section.gestures.title", "Gestures and Actions"))
+                        .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
                     Spacer()
-                    Text(L10n.string("gesture_row.action", "Action"))
-                        .frame(width: GestureRow.actionWidth, alignment: .trailing)
+                    Text(L10n.format("gestures.enabled_count", "%d of %d enabled",
+                                     preferences.value.activeGestureCount, GestureKind.allCases.count))
+                        .foregroundStyle(.secondary)
+                        .font(.callout.monospacedDigit())
                 }
-                .font(.subheadline.weight(.semibold))
-                .padding(.bottom, 6)
-                ForEach(GestureKind.allCases) { gesture in
-                    Divider()
-                        .padding(.top, [.twoFingerClick, .threeFingerClick, .fourFingerClick].contains(gesture) ? 6 : 0)
-                    GestureRow(gesture: gesture)
-                        .padding(.vertical, 5)
+                GroupBox {
+                    VStack(spacing: 0) {
+                        ForEach(GestureKind.allCases) { gesture in
+                            if gesture != GestureKind.allCases.first { Divider() }
+                            GestureRow(gesture: gesture)
+                                .padding(.vertical, 5)
+                        }
+                    }
+                    .padding(.horizontal, 6)
                 }
+                Text(L10n.string(
+                    "gestures.assignment_hint",
+                    "Choose an action to enable a gesture. Turn it off to keep the assignment for later."
+                ))
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
-            Text(L10n.string(
-                "gesture_group.two_finger.note",
-                "Two-finger gestures are disabled by default to avoid overriding system assistive controls."
-            ))
-            .font(.caption)
-            .foregroundStyle(.secondary)
 
-            Divider()
             sensitivitySettings
 
             Label(
                 L10n.string(
                     "footer.gesture_explanation",
-                    "Taps trigger after a quick touch and release; physical clicks require pressing the trackpad down."
+                    "Tap by touching and lifting quickly. For a click, press down until you feel the trackpad click."
                 ),
                 systemImage: "info.circle"
             )
@@ -217,36 +228,52 @@ struct SettingsView: View {
     private var generalPage: some View {
         SettingsPane {
             statusContent
-            HStack(alignment: .top, spacing: 24) {
+            HStack(alignment: .top, spacing: 16) {
                 generalGroup(L10n.string("settings.group.recognition", "Gesture Recognition")) {
-                    Toggle(L10n.string("page.gestures.enable", "Enable Recognition"), isOn: masterEnabled)
-                    Toggle(L10n.string("advanced.haptic_feedback.title", "Haptic Feedback"), isOn: Binding(
+                    generalToggle(L10n.string("page.gestures.enable", "Enable Recognition"), isOn: masterEnabled)
+                    Divider()
+                    generalToggle(L10n.string("advanced.haptic_feedback.title", "Haptic Feedback"), isOn: Binding(
                         get: { preferences.value.hapticFeedback },
                         set: { preferences.value.hapticFeedback = $0 }
                     ))
                 }
                 generalGroup(L10n.string("settings.group.launch_and_display", "Launch and Display")) {
-                    Toggle(L10n.string("settings.show_menu_bar_icon", "Show in Menu Bar"), isOn: $menuBar.isVisible)
-                    if LaunchAtLoginController.isAvailable {
-                        Toggle(L10n.string("advanced.launch_at_login.title", "Launch at Login"), isOn: Binding(
-                            get: { preferences.value.launchAtLogin },
-                            set: {
-                                preferences.value.launchAtLogin = $0
-                                LaunchAtLoginController.setEnabled($0)
+                    generalToggle(L10n.string("settings.show_menu_bar_icon", "Show in Menu Bar"), isOn: $menuBar.isVisible)
+                    Divider()
+                    generalToggle(L10n.string("advanced.launch_at_login.title", "Launch at Login"), isOn: Binding(
+                        get: { loginStatus == .enabled || loginStatus == .requiresApproval },
+                        set: { enabled in
+                            do {
+                                try LaunchAtLoginController.setEnabled(enabled)
+                                loginError = nil
+                            } catch {
+                                loginError = error.localizedDescription
                             }
-                        ))
-                    } else {
-                        Toggle(L10n.string("advanced.launch_at_login.title", "Launch at Login"), isOn: .constant(false))
-                            .disabled(true)
-                        Text(L10n.string("advanced.launch_at_login.debug_unavailable", "Unavailable in debug builds"))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .padding(.leading, 20)
-                    }
+                            loginStatus = LaunchAtLoginController.status
+                        }
+                    ))
+                    .disabled(!LaunchAtLoginController.isAvailable)
                 }
             }
-            .toggleStyle(.checkbox)
-
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            if let loginError {
+                Label(loginError, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange)
+            } else if loginStatus == .requiresApproval {
+                Button(L10n.string("login.approval", "Allow TapDeck in Login Items…")) {
+                    SMAppService.openSystemSettingsLoginItems()
+                }
+            } else if !LaunchAtLoginController.isAvailable {
+                Text(L10n.string("login.unavailable", "Launch at Login requires the release app."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if !menuBar.isVisible {
+                Label(L10n.string("settings.reopen", "Open TapDeck from Finder or Spotlight to return to Settings."),
+                      systemImage: "magnifyingglass")
+                    .font(.callout)
+            }
             Divider()
             Label(
                 L10n.string(
@@ -260,12 +287,23 @@ struct SettingsView: View {
         }
     }
 
+    private func generalToggle(_ title: String, isOn: Binding<Bool>) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Toggle(title, isOn: isOn).labelsHidden()
+        }
+    }
+
     private func generalGroup<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
                 .font(.subheadline.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
-            content()
+            GroupBox {
+                VStack(spacing: 8) { content() }
+                    .padding(6)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -288,7 +326,7 @@ struct SettingsView: View {
                     Button(L10n.string("advanced.reset_accessibility", "Reset Accessibility Permission"), role: .destructive) {
                         showsPermissionResetConfirmation = true
                     }
-                    Button(L10n.string("advanced.restore_defaults", "Restore All Defaults"), role: .destructive) {
+                    Button(L10n.string("advanced.restore_defaults", "Reset Gesture Settings"), role: .destructive) {
                         showsRestoreDefaultsConfirmation = true
                     }
                 }
@@ -327,9 +365,7 @@ struct SettingsView: View {
         HStack(spacing: 12) {
             StatusDot(color: Color(nsColor: coordinator.status.color), size: 10)
             VStack(alignment: .leading, spacing: 2) {
-                Text(coordinator.isTesting && coordinator.status == .listening
-                     ? L10n.string("status.testing_gestures", "Testing Gestures")
-                     : coordinator.status.title)
+                Text(coordinator.statusTitle)
                     .fontWeight(.semibold)
                 Text(activityDetail)
                     .font(.caption)
@@ -337,22 +373,23 @@ struct SettingsView: View {
                     .contentTransition(.numericText())
             }
             Spacer()
-            Button {
-                coordinator.reconnect()
-            } label: {
-                Label(L10n.string("common.reconnect", "Reconnect"), systemImage: "arrow.clockwise")
+            if coordinator.status == .stopped && selectedPage != .general {
+                Button(L10n.string("status.resume", "Resume")) { masterEnabled.wrappedValue = true }
+            } else if coordinator.status == .unconfigured {
+                if selectedPage != .settings {
+                    Button(SettingsPage.settings.title) { selectedPage = .settings }
+                }
+            } else if coordinator.status != .needsPermission && coordinator.status != .stopped {
+                Button {
+                    coordinator.reconnect()
+                } label: {
+                    Label(L10n.string("common.reconnect", "Reconnect"), systemImage: "arrow.clockwise")
+                }
+                .buttonStyle(.bordered)
+                .help(coordinator.lastRecovery.map {
+                    L10n.format("help.last_reconnect", "Last reconnect: %@", $0.formatted(date: .omitted, time: .standard))
+                } ?? L10n.string("help.reconnect", "Reconnect the trackpad and event monitor without changing settings."))
             }
-            .buttonStyle(.bordered)
-            .help(coordinator.lastRecovery.map {
-                L10n.format(
-                    "help.last_reconnect",
-                    "Last reconnect: %@",
-                    $0.formatted(date: .omitted, time: .standard)
-                )
-            } ?? L10n.string(
-                "help.reconnect",
-                "Reconnect the trackpad and event monitor without changing settings."
-            ))
         }
         .padding(10)
         .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
@@ -361,10 +398,13 @@ struct SettingsView: View {
     private var activityDetail: String {
         if coordinator.status == .needsPermission { return permissionMessage }
         if let warningMessage { return warningMessage }
+        if coordinator.status == .unconfigured {
+            return L10n.string("status.choose_action", "Choose an action and turn on a gesture to start listening.")
+        }
         if coordinator.status == .stopped {
             return L10n.string("status.gesture_recognition_paused", "Gesture recognition is paused")
         }
-        if coordinator.fingerCount > 0 {
+        if !coordinator.isTesting && coordinator.fingerCount > 0 {
             return L10n.currentFingers(coordinator.fingerCount)
         }
         if let lastGesture = coordinator.lastGesture {
@@ -377,9 +417,18 @@ struct SettingsView: View {
 
     private var sensitivitySettings: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(L10n.string("section.sensitivity", "Recognition Sensitivity"))
-                .font(.subheadline.weight(.semibold))
-                .accessibilityAddTraits(.isHeader)
+            HStack {
+                Text(L10n.string("section.sensitivity", "Recognition Sensitivity"))
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button(L10n.string("sensitivity.reset", "Reset Sensitivity")) {
+                    preferences.value.resetSensitivity()
+                    coordinator.updateSensitivity()
+                }
+                .controlSize(.small)
+                .disabled(preferences.value.usesDefaultSensitivity)
+            }
             SliderSetting(
                 title: L10n.string("advanced.tap_duration.title", "Maximum Tap Duration"),
                 detail: L10n.string("advanced.tap_duration.subtitle", "Longest contact time before fingers lift"),
@@ -387,8 +436,9 @@ struct SettingsView: View {
                     preferences.value.tapDuration = $0
                     coordinator.updateSensitivity()
                 }),
-                range: 0.18...0.55,
-                valueText: "\(Int(preferences.value.tapDuration * 1000)) ms"
+                range: AppPreferences.tapDurationRange,
+                stepsPerUnit: 100,
+                valueText: "\(Int((preferences.value.tapDuration * 1000).rounded())) ms"
             )
             SliderSetting(
                 title: L10n.string("advanced.movement_tolerance.title", "Movement Tolerance"),
@@ -397,7 +447,8 @@ struct SettingsView: View {
                     preferences.value.movementTolerance = $0
                     coordinator.updateSensitivity()
                 }),
-                range: 0.015...0.09,
+                range: AppPreferences.movementToleranceRange,
+                stepsPerUnit: 1_000,
                 valueText: String(format: "%.1f%%", preferences.value.movementTolerance * 100)
             )
         }
@@ -436,7 +487,7 @@ struct SettingsView: View {
     private var permissionMessage: String {
         L10n.string(
             "permission.message",
-            "This permission is used only to emit mouse and keyboard actions. Touch data never leaves this Mac."
+            "Allow TapDeck in Privacy & Security → Accessibility to recognize clicks and send your chosen actions."
         )
     }
 
@@ -460,38 +511,16 @@ struct SettingsView: View {
                 : L10n.string("warning.event_monitor.title", "Could Not Start Event Monitoring"),
             message: message
         ) {
-            Button(L10n.string("common.reconnect", "Reconnect")) { coordinator.refresh() }
+            Button(L10n.string("common.reconnect", "Reconnect")) { coordinator.reconnect() }
                 .buttonStyle(.borderedProminent)
         }
     }
 
     private var testTrackpad: some View {
-        VStack(spacing: 14) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(Color(nsColor: .controlBackgroundColor))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
-                            .strokeBorder(.separator.opacity(0.65), lineWidth: 1)
-                    }
-
-                HStack(spacing: 20) {
-                    ForEach(0..<coordinator.fingerCount, id: \.self) { index in
-                        Circle()
-                            .fill(Color.accentColor)
-                            .frame(width: 18, height: 18)
-                        .transition(.scale(scale: 0.6).combined(with: .opacity))
-                        .accessibilityLabel(
-                            L10n.format("accessibility.finger_number", "Finger %d", index + 1)
-                        )
-                    }
-                }
-            }
-            .frame(width: 300, height: 124)
-            .padding(.horizontal, 24)
-            .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.78), value: coordinator.fingerCount)
-
-            VStack(spacing: 3) {
+        HStack(spacing: 24) {
+            TrackpadPreview(contacts: coordinator.testContacts)
+                .frame(width: 244, height: 148)
+            VStack(alignment: .leading, spacing: 8) {
                 Text(coordinator.fingerCount == 0
                      ? L10n.string("test.waiting_for_input", "Waiting for Trackpad Input")
                      : L10n.detectedFingers(coordinator.fingerCount))
@@ -500,62 +529,94 @@ struct SettingsView: View {
                 Text(coordinator.fingerCount == 0
                      ? L10n.string("test.place_fingers", "Place your fingers on the trackpad to begin testing.")
                      : L10n.string("test.complete_gesture", "Keep contact or finish the press to test the gesture."))
-                    .font(.caption)
                     .foregroundStyle(.secondary)
+                Label(
+                    L10n.string("test.actions_not_run", "Test mode only — configured actions will not run."),
+                    systemImage: "shield.lefthalf.filled"
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
             }
-            Label(
-                L10n.string("test.actions_not_run", "Test mode only — configured actions will not run."),
-                systemImage: "info.circle"
-            )
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
-        .padding(.horizontal, 12)
-        .background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal, 8)
     }
 
     private var testResults: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(L10n.string("test.results.title", "Recognition Results"))
-                    .font(.subheadline.weight(.semibold))
+                    .font(.headline)
                     .accessibilityAddTraits(.isHeader)
+                Text(verbatim: "\(coordinator.testCounts.count) / \(GestureKind.allCases.count)")
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
                 Spacer()
                 Button(L10n.string("test.clear_results", "Clear Results")) {
                     coordinator.clearTestResults()
                 }
-                .disabled(coordinator.detectedGestures.isEmpty && coordinator.lastGesture == nil)
+                .disabled(coordinator.testCounts.isEmpty)
             }
-            .padding(.bottom, 6)
-
-            ForEach(GestureKind.allCases) { gesture in
-                let recognized = coordinator.detectedGestures.contains(gesture)
-                Divider()
-                HStack {
-                    Text(gesture.title)
-                    Spacer()
-                    HStack(spacing: 6) {
-                        Image(systemName: recognized ? "checkmark.circle.fill" : "circle")
-                            .frame(width: 16)
-                            .accessibilityHidden(true)
-                        Text(recognized
-                            ? L10n.string("test.result.recognized", "Recognized")
-                            : L10n.string("test.result.waiting", "Waiting"))
+            GroupBox {
+                VStack(spacing: 0) {
+                    ForEach(GestureKind.allCases) { gesture in
+                        let count = coordinator.testCounts[gesture, default: 0]
+                        let binding = preferences.binding(for: gesture)
+                        if gesture != GestureKind.allCases.first { Divider() }
+                        HStack(spacing: 10) {
+                            Image(systemName: count > 0 ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(count > 0 ? Color.green : .secondary)
+                                .accessibilityHidden(true)
+                            Text(gesture.title)
+                                .fontWeight(coordinator.lastGesture == gesture ? .semibold : .regular)
+                            Spacer()
+                            Text(binding.isActive
+                                 ? (binding.action == .openApplication ? binding.application?.displayName ?? "" : binding.action.title)
+                                 : L10n.string("test.disabled", "Off"))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                            Text(verbatim: "×\(count)")
+                                .frame(width: 50, alignment: .trailing)
+                                .monospacedDigit()
+                                .foregroundStyle(count > 0 ? .primary : .secondary)
+                                .accessibilityLabel(L10n.format("test.count", "Recognized %d times", count))
+                        }
+                        .padding(.vertical, 8)
+                        .accessibilityElement(children: .combine)
                     }
-                    .frame(width: 120, alignment: .leading)
-                    .foregroundStyle(recognized ? .green : .secondary)
                 }
-                .padding(.vertical, 5)
-                .accessibilityElement(children: .combine)
+                .padding(.horizontal, 6)
             }
-            Text(L10n.format("format.last_recognized", "Last recognized: %@", coordinator.lastGesture?.title ?? "—"))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.top, 6)
         }
+    }
+}
+
+private struct TrackpadPreview: View {
+    @ObservedObject var contacts: TestContacts
+
+    var body: some View {
+        GeometryReader { proxy in
+            let outline = RoundedRectangle(cornerRadius: 16, style: .continuous)
+            ZStack {
+                outline.fill(Color(nsColor: .controlBackgroundColor))
+                outline.strokeBorder(.separator, lineWidth: 1)
+                if contacts.points.isEmpty {
+                    Image(systemName: "hand.tap")
+                        .font(.system(size: 30, weight: .light))
+                        .foregroundStyle(.tertiary)
+                }
+                ForEach(contacts.points, id: \.id) { point in
+                    Circle()
+                        .fill(Color.accentColor)
+                        .frame(width: 14, height: 14)
+                        .padding(5)
+                        .background(Color.accentColor.opacity(0.18), in: Circle())
+                        .position(x: 12 + CGFloat(min(1, max(0, point.x))) * (proxy.size.width - 24),
+                                  y: 12 + CGFloat(1 - min(1, max(0, point.y))) * (proxy.size.height - 24))
+                }
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -624,42 +685,73 @@ private struct StatusNotice<Actions: View>: View {
     }
 }
 
+private struct GestureIcon: View {
+    let gesture: GestureKind
+    let active: Bool
+
+    var body: some View {
+        let color = active ? Color.accentColor : .secondary
+        HStack(spacing: 2) {
+            ForEach(0..<gesture.fingerCount, id: \.self) { _ in
+                Circle()
+                    .strokeBorder(color, lineWidth: 1.25)
+                    .background(gesture.isTap ? .clear : color, in: Circle())
+                    .frame(width: 5, height: 5)
+            }
+        }
+        .frame(width: 34, height: 21)
+        .background(color.opacity(0.09), in: RoundedRectangle(cornerRadius: 5))
+        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(color.opacity(0.45)))
+        .accessibilityHidden(true)
+    }
+}
+
 private struct GestureRow: View {
     @EnvironmentObject private var preferences: PreferencesStore
     @EnvironmentObject private var coordinator: GestureCoordinator
     let gesture: GestureKind
 
-    static let actionWidth: CGFloat = 190
+    static let actionWidth: CGFloat = 214
 
     private var binding: GestureBinding { preferences.binding(for: gesture) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 12) {
-                Toggle(gesture.title, isOn: Binding(get: { binding.isEnabled }, set: {
-                    preferences.update(gesture, enabled: $0)
-                    coordinator.refresh()
-                }))
-                .toggleStyle(.checkbox)
-                .help(gesture.subtitle)
-
-                Spacer(minLength: 12)
-
+                GestureIcon(gesture: gesture, active: binding.isActive)
+                Text(gesture.title)
+                    .foregroundStyle(binding.isActive ? .primary : .secondary)
+                    .help(gesture.subtitle)
+                Spacer(minLength: 8)
                 Picker(
                     L10n.format("gesture_row.action_for", "Action for %@", gesture.title),
                     selection: Binding(get: { binding.action }, set: { action in
-                        preferences.update(gesture, action: action)
-                        coordinator.refresh()
+                        if action == .openApplication && binding.application == nil {
+                            chooseApplication()
+                        } else {
+                            preferences.update(gesture, enabled: action != .none, action: action)
+                            coordinator.refresh()
+                        }
                     })
                 ) {
                     ForEach(GestureAction.allCases) { action in
-                        Text(action.title).tag(action)
+                        if [.quickLook, .openApplication, .none].contains(action) { Divider() }
+                        Label(action.title, systemImage: action.symbol).tag(action)
                     }
                 }
                 .pickerStyle(.menu)
                 .labelsHidden()
                 .frame(width: Self.actionWidth, alignment: .trailing)
-                .disabled(!binding.isEnabled)
+
+                Toggle(gesture.title, isOn: Binding(get: { binding.isActive }, set: {
+                    preferences.update(gesture, enabled: $0)
+                    coordinator.refresh()
+                }))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .disabled(!binding.isConfigured)
+                .help(binding.isConfigured ? gesture.subtitle : L10n.string("gesture.choose_first", "Choose an action to enable this gesture."))
             }
 
             if binding.action == .openApplication {
@@ -681,7 +773,6 @@ private struct GestureRow: View {
                            : L10n.string("gesture_row.change_app", "Change App")) {
                         chooseApplication()
                     }
-                    .disabled(!binding.isEnabled)
                 }
                 .font(.subheadline)
                 .padding(.leading, 20)
@@ -724,6 +815,7 @@ private struct SliderSetting: View {
     let detail: String
     @Binding var value: Double
     let range: ClosedRange<Double>
+    let stepsPerUnit: Double
     let valueText: String
 
     var body: some View {
@@ -735,7 +827,11 @@ private struct SliderSetting: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 12)
-            Slider(value: $value, in: range) { Text(title) }
+            Slider(value: Binding(get: { value }, set: { newValue in
+                let rounded = (newValue * stepsPerUnit).rounded() / stepsPerUnit
+                if rounded != value { value = min(range.upperBound, max(range.lowerBound, rounded)) }
+            }), in: range) { Text(title) }
+                .accessibilityValue(valueText)
                 .labelsHidden()
                 .frame(width: 150)
             Text(valueText)
@@ -749,9 +845,12 @@ private struct SliderSetting: View {
 
 private struct ActivityLogView: View {
     @ObservedObject var log: ActivityLog
+    @State private var search = ""
     @State private var copied = false
+    @State private var copyTask: Task<Void, Never>?
 
     var body: some View {
+        let results = log.entries(matching: search)
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(L10n.string("navigation.activity_log", "Activity Log"))
@@ -790,14 +889,28 @@ private struct ActivityLogView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: 8))
             } else {
-                Table(log.entries.reversed()) {
-                    TableColumn(L10n.string("activity_log.column.time", "Time")) { entry in
-                        Text(entry.date.formatted(date: .numeric, time: .standard))
-                            .monospacedDigit()
+                HStack {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField(L10n.string("activity_log.search", "Search categories or events"), text: $search)
+                        .textFieldStyle(.plain)
+                    if !search.isEmpty {
+                        Button { search = "" } label: { Image(systemName: "xmark.circle.fill") }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(.secondary)
+                            .accessibilityLabel(L10n.string("activity_log.clear_search", "Clear Search"))
                     }
-                    .width(min: 105, ideal: 165)
+                }
+                .padding(6)
+                .background(.quaternary, in: RoundedRectangle(cornerRadius: 7))
+                Table(results.reversed()) {
+                    TableColumn(L10n.string("activity_log.column.time", "Time")) { entry in
+                        Text(entry.date.formatted(date: .omitted, time: .standard))
+                            .monospacedDigit()
+                            .help(entry.date.formatted(date: .long, time: .standard))
+                    }
+                    .width(min: 85, ideal: 100, max: 128)
                     TableColumn(L10n.string("activity_log.column.category", "Category"), value: \.category)
-                        .width(min: 75, ideal: 100)
+                        .width(min: 75, ideal: 100, max: 120)
                     TableColumn(L10n.string("activity_log.column.event", "Event")) { entry in
                         Text(entry.message)
                             .lineLimit(1)
@@ -806,30 +919,48 @@ private struct ActivityLogView: View {
                     .width(min: 140, ideal: 270)
                 }
                 .tableStyle(.bordered(alternatesRowBackgrounds: true))
+                .overlay {
+                    if results.isEmpty {
+                        Text(L10n.string("activity_log.no_results", "No Matching Events"))
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
 
             HStack {
-                Text(L10n.eventCount(log.entries.count))
+                Text(L10n.eventCount(results.count))
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button(copied
-                       ? L10n.string("activity_log.copied", "Copied")
-                       : L10n.string("activity_log.copy_all", "Copy All")) {
+                Button(copyTitle) {
                     NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(log.plainText, forType: .string)
-                    copied = true
-                    Task { @MainActor in
-                        try? await Task.sleep(for: .seconds(1.5))
+                    copied = NSPasteboard.general.setString(ActivityLog.plainText(for: results), forType: .string)
+                    copyTask?.cancel()
+                    copyTask = Task { @MainActor in
+                        do { try await Task.sleep(for: .seconds(1.5)) } catch { return }
                         copied = false
                     }
                 }
-                .disabled(log.entries.isEmpty)
-                Button(L10n.string("activity_log.clear", "Clear Log"), role: .destructive) {
+                .disabled(results.isEmpty)
+                Button(L10n.string("activity_log.clear_all", "Clear Entire Log"), role: .destructive) {
+                    search = ""
+                    copied = false
                     log.clear()
                 }
                 .disabled(log.entries.isEmpty)
             }
         }
+        .onChange(of: search) { copied = false }
+        .onDisappear {
+            copyTask?.cancel()
+            copied = false
+        }
+    }
+
+    private var copyTitle: String {
+        if copied { return L10n.string("activity_log.copied", "Copied") }
+        return search.isEmpty
+            ? L10n.string("activity_log.copy_all", "Copy All")
+            : L10n.string("activity_log.copy_matches", "Copy Matches")
     }
 }
 

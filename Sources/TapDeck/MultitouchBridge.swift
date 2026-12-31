@@ -53,7 +53,7 @@ private nonisolated(unsafe) weak var activeBridge: MultitouchBridge?
 private nonisolated(unsafe) var callbackLock = os_unfair_lock()
 
 private let contactCallback: MTContactCallback = { _, pointer, count, timestamp, _ in
-    guard count >= 0 else { return 0 }
+    guard (0...32).contains(count), timestamp.isFinite else { return 0 }
     os_unfair_lock_lock(&callbackLock)
     defer { os_unfair_lock_unlock(&callbackLock) }
     activeBridge?.receive(pointer: pointer, count: Int(count), timestamp: timestamp)
@@ -96,10 +96,6 @@ final class MultitouchBridge: @unchecked Sendable {
         if let handle { dlclose(handle) }
     }
 
-    var isAvailable: Bool {
-        handle != nil && createList != nil && register != nil && startDevice != nil
-    }
-
     var latestFingerCount: Int {
         os_unfair_lock_lock(&touchStateLock)
         defer { os_unfair_lock_unlock(&touchStateLock) }
@@ -109,6 +105,7 @@ final class MultitouchBridge: @unchecked Sendable {
     @discardableResult
     func start() -> Bool {
         guard !isRunning,
+              unregister != nil, stopDevice != nil,
               let createList,
               let register,
               let startDevice,
@@ -193,8 +190,9 @@ final class MultitouchBridge: @unchecked Sendable {
         os_unfair_lock_lock(&touchStateLock)
         defer { os_unfair_lock_unlock(&touchStateLock) }
         lastCallbackAt = ProcessInfo.processInfo.systemUptime
-        latestFingerCountStorage = frame.touches.count
-        return deliveryGate.shouldDeliver(frame)
+        guard deliveryGate.shouldDeliver(frame) else { return false }
+        latestFingerCountStorage = frame.hasValidContacts ? frame.touches.count : 0
+        return true
     }
 
     private func resetTouchState() {
@@ -244,7 +242,9 @@ struct TouchFrameDeliveryGate: Sendable {
     mutating func shouldDeliver(_ frame: TouchFrame) -> Bool {
         // A device clock can restart after reconnecting. Keep small out-of-order
         // frames throttled, but do not freeze delivery behind the old clock.
+        guard frame.timestamp.isFinite else { return false }
         if frame.timestamp < lastDeliveredAt - 1 { reset() }
+        guard frame.timestamp >= lastDeliveredAt else { return false }
         let contactIDs = frame.touches.map(\.id).sorted()
         let isBoundary = contactIDs != lastContactIDs
         guard isBoundary || frame.timestamp - lastDeliveredAt >= minimumInterval else {

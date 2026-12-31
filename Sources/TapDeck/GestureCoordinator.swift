@@ -2,10 +2,17 @@
 @preconcurrency import CoreGraphics
 import Foundation
 
+/// Only the trackpad preview observes position updates at frame rate.
+@MainActor
+final class TestContacts: ObservableObject {
+    @Published var points: [TouchPoint] = []
+}
+
 @MainActor
 final class GestureCoordinator: NSObject, ObservableObject {
     enum Status: Equatable {
         case stopped
+        case unconfigured
         case needsPermission
         case noTrackpad
         case eventMonitorUnavailable
@@ -14,6 +21,7 @@ final class GestureCoordinator: NSObject, ObservableObject {
         var title: String {
             switch self {
             case .stopped: L10n.string("status.stopped", "Paused")
+            case .unconfigured: L10n.string("status.unconfigured", "No Active Gestures")
             case .needsPermission: L10n.string("status.needs_permission", "Accessibility Permission Required")
             case .noTrackpad: L10n.string("status.no_trackpad", "Trackpad Not Found")
             case .eventMonitorUnavailable: L10n.string("status.event_monitor_unavailable", "Event Monitor Unavailable")
@@ -23,7 +31,7 @@ final class GestureCoordinator: NSObject, ObservableObject {
 
         var color: NSColor {
             switch self {
-            case .stopped: .secondaryLabelColor
+            case .stopped, .unconfigured: .secondaryLabelColor
             case .needsPermission: .systemOrange
             case .noTrackpad, .eventMonitorUnavailable: .systemRed
             case .listening: .systemGreen
@@ -42,9 +50,15 @@ final class GestureCoordinator: NSObject, ObservableObject {
     }
     @Published private(set) var fingerCount = 0
     @Published private(set) var lastGesture: GestureKind?
-    @Published private(set) var activityPulse = 0
-    @Published private(set) var detectedGestures: Set<GestureKind> = []
+    let testContacts = TestContacts()
+    @Published private(set) var testCounts: [GestureKind: Int] = [:]
     @Published private(set) var isTesting = false
+
+    var statusTitle: String {
+        isTesting && status == .listening
+            ? L10n.string("status.testing_gestures", "Testing Gestures")
+            : status.title
+    }
 
     private let preferences: PreferencesStore
     private let bridge = MultitouchBridge()
@@ -59,7 +73,7 @@ final class GestureCoordinator: NSObject, ObservableObject {
     private var healthTask: Task<Void, Never>?
     @Published private(set) var lastRecovery: Date?
     private var permissionPollingTask: Task<Void, Never>?
-    private var currentFingerCount = 0
+    private var liftConfirmationTask: Task<Void, Never>?
     private var pendingPhysicalClickFingerCount: Int?
     private var suppressedMouseUpType: CGEventType?
     private var lastForceTouchTriggerTime = 0.0
@@ -74,13 +88,16 @@ final class GestureCoordinator: NSObject, ObservableObject {
     func refresh() {
         stop()
         guard isTesting || preferences.value.isEnabled else { return }
-        guard isTesting || hasEnabledGestures else { return }
-        startHealthMonitoring()
+        guard isTesting || preferences.value.activeGestureCount > 0 else {
+            status = .unconfigured
+            return
+        }
         guard AccessibilityController.isTrusted else {
             status = .needsPermission
             startPermissionPolling()
             return
         }
+        startHealthMonitoring()
         recognizer.tapDuration = preferences.value.tapDuration
         recognizer.movementTolerance = Float(preferences.value.movementTolerance)
         guard bridge.start() else {
@@ -105,6 +122,8 @@ final class GestureCoordinator: NSObject, ObservableObject {
         healthTask = nil
         permissionPollingTask?.cancel()
         permissionPollingTask = nil
+        liftConfirmationTask?.cancel()
+        liftConfirmationTask = nil
         bridge.stop()
         removeEventTap()
         removePressureMonitors()
@@ -112,7 +131,7 @@ final class GestureCoordinator: NSObject, ObservableObject {
         pressureRecognizer.reset()
         physicalClickPressureRecognizer.reset()
         fingerCount = 0
-        currentFingerCount = 0
+        testContacts.points = []
         lastProcessedFrameTimestamp = -Double.infinity
         suppressedMouseUpType = nil
         pendingPhysicalClickFingerCount = nil
@@ -135,12 +154,12 @@ final class GestureCoordinator: NSObject, ObservableObject {
                 : L10n.string("log.testing.stopped", "Exited test mode.")
         )
         isTesting = enabled
-        if enabled { clearTestResults() }
+        clearTestResults()
         refresh()
     }
 
     func clearTestResults() {
-        detectedGestures.removeAll()
+        testCounts.removeAll()
         lastGesture = nil
     }
 
@@ -154,6 +173,7 @@ final class GestureCoordinator: NSObject, ObservableObject {
     }
 
     func updateSensitivity() {
+        liftConfirmationTask?.cancel()
         recognizer.tapDuration = preferences.value.tapDuration
         recognizer.movementTolerance = Float(preferences.value.movementTolerance)
         recognizer.reset()
@@ -260,11 +280,10 @@ final class GestureCoordinator: NSObject, ObservableObject {
         )
         guard let eventTap else { return false }
         eventTapSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, eventTap, 0)
-        if let eventTapSource {
-            CFRunLoopAddSource(CFRunLoopGetMain(), eventTapSource, .commonModes)
-        }
+        guard let eventTapSource else { return false }
+        CFRunLoopAddSource(CFRunLoopGetMain(), eventTapSource, .commonModes)
         CGEvent.tapEnable(tap: eventTap, enable: true)
-        return true
+        return CGEvent.tapIsEnabled(tap: eventTap)
     }
 
     @discardableResult
@@ -325,11 +344,7 @@ final class GestureCoordinator: NSObject, ObservableObject {
 
     private func isEnabled(_ gesture: GestureKind) -> Bool {
         let binding = preferences.value.binding(for: gesture)
-        return preferences.value.isEnabled && binding.isEnabled && binding.action != .none
-    }
-
-    private var hasEnabledGestures: Bool {
-        GestureKind.allCases.contains(where: isEnabled)
+        return preferences.value.isEnabled && binding.isActive
     }
 
     private var hasEnabledPhysicalClick: Bool {
@@ -357,8 +372,7 @@ final class GestureCoordinator: NSObject, ObservableObject {
             lastForceTouchTriggerTime = now
         }
         lastGesture = gesture
-        detectedGestures.insert(gesture)
-        activityPulse += 1
+        if isTesting { testCounts[gesture, default: 0] += 1 }
         activityLog.record(
             L10n.string("log.category.gesture", "Gesture"),
             isTesting
@@ -403,15 +417,33 @@ extension GestureCoordinator: MultitouchBridgeDelegate {
             }
             guard frame.timestamp >= lastProcessedFrameTimestamp else { return }
             lastProcessedFrameTimestamp = frame.timestamp
-            currentFingerCount = frame.touches.count
-            if fingerCount != frame.touches.count {
-                fingerCount = frame.touches.count
+            let contacts = frame.hasValidContacts ? frame.touches : []
+            if fingerCount != contacts.count {
+                fingerCount = contacts.count
             }
-            if frame.touches.isEmpty {
+            if isTesting { testContacts.points = contacts }
+            if contacts.isEmpty {
                 pressureRecognizer.reset()
                 physicalClickPressureRecognizer.reset()
+                pendingPhysicalClickFingerCount = nil
             }
-            for detection in recognizer.process(frame: frame) where canRecognize(detection.gesture) {
+            processTouches(frame)
+        }
+    }
+
+    private func processTouches(_ frame: TouchFrame) {
+        liftConfirmationTask?.cancel()
+        liftConfirmationTask = nil
+        for detection in recognizer.process(frame: frame) {
+            trigger(detection.gesture)
+        }
+        // Some devices stop callbacks immediately after the first empty frame.
+        // Preserve the dropout debounce, but don't wait for the next gesture to finish this one.
+        guard frame.touches.isEmpty, recognizer.awaitingLiftConfirmation else { return }
+        liftConfirmationTask = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .milliseconds(25)) } catch { return }
+            guard let self, !Task.isCancelled, status == .listening, bridge.latestFingerCount == 0 else { return }
+            for detection in recognizer.process(frame: frame) {
                 trigger(detection.gesture)
             }
         }

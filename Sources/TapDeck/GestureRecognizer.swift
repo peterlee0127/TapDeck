@@ -7,8 +7,8 @@ struct GestureDetection: Equatable, Sendable {
 
 /// Pure state machine. Hardware callbacks feed frames into it; tests can feed synthetic frames.
 struct GestureRecognizer: Sendable {
-    var tapDuration = 0.36
-    var movementTolerance: Float = 0.045
+    var tapDuration = AppPreferences.defaultTapDuration
+    var movementTolerance = Float(AppPreferences.defaultMovementTolerance)
 
     private var tapStartedAt: Double?
     private var maximumFingerCount = 0
@@ -17,13 +17,21 @@ struct GestureRecognizer: Sendable {
     private var maximumCentroidMovement: Float = 0
     private var maximumMeanFingerMovement: Float = 0
     private var physicalClickOccurred = false
-    private var isSequenceValid = true
     private var incompleteFrameCount = 0
     private var firstIncompleteAt: Double?
     private var ignoringUntilRelease = false
 
+    var awaitingLiftConfirmation: Bool { firstIncompleteAt != nil }
+
     mutating func process(frame: TouchFrame) -> [GestureDetection] {
         let count = frame.touches.count
+        // Reject a palm or malformed contact sequence until all fingers lift.
+        // In particular, duplicate path IDs must never reach Dictionary's unique-key initializer.
+        if count > 4 || !frame.timestamp.isFinite || !frame.hasValidContacts {
+            resetSequence()
+            ignoringUntilRelease = true
+            return []
+        }
 
         // After recognizing or rejecting a gesture while fingers are still lifting,
         // do not let those remaining contacts start a second gesture.
@@ -51,7 +59,6 @@ struct GestureRecognizer: Sendable {
             incompleteFrameCount = 0
             firstIncompleteAt = nil
         }
-        if maximumFingerCount > 4 { isSequenceValid = false }
 
         // A contact can disappear for a single raw frame while its state changes. Require
         // two consecutive frames below the peak even when the first one is completely
@@ -124,8 +131,8 @@ struct GestureRecognizer: Sendable {
         var detections: [GestureDetection] = []
         if let tapStartedAt,
            (2...4).contains(maximumFingerCount),
-           isSequenceValid,
            !physicalClickOccurred,
+           completedAt >= tapStartedAt,
            completedAt - tapStartedAt <= tapDuration,
            maximumCentroidMovement <= movementTolerance,
            maximumMeanFingerMovement <= movementTolerance * 2 {
@@ -142,7 +149,7 @@ struct GestureRecognizer: Sendable {
     }
 
     mutating func physicalClick(fingerCount: Int, timestamp: Double) -> GestureDetection? {
-        guard (2...4).contains(fingerCount), !physicalClickOccurred else { return nil }
+        guard (2...4).contains(fingerCount), !ignoringUntilRelease, !physicalClickOccurred else { return nil }
         physicalClickOccurred = true
         let gesture: GestureKind = switch fingerCount {
         case 2: .twoFingerClick
@@ -165,7 +172,6 @@ struct GestureRecognizer: Sendable {
         maximumCentroidMovement = 0
         maximumMeanFingerMovement = 0
         physicalClickOccurred = false
-        isSequenceValid = true
         incompleteFrameCount = 0
         firstIncompleteAt = nil
     }
