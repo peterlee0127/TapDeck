@@ -90,4 +90,4 @@ swift build -c release
 swift test
 ```
 
-See the [string catalog](Resources/Localizable.xcstrings) for both languages, the [website guide](website/README.md) for local previews, and the [release guide](RELEASING.md) for signing and notarization.
+See the [string catalog](Resources/Localizable.xcstrings) for both languages and the [release guide](RELEASING.md) for signing and notarization.

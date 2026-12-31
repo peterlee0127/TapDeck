@@ -10,14 +10,8 @@ Run from the repository root with Hugo 0.158.0 or later:
 hugo server --source website --bind 127.0.0.1
 ```
 
-Open <http://localhost:1313>. To build for a real deployment, supply its full URL,
-including any subdirectory:
+Open <http://localhost:1313>.
 
-```sh
-hugo --source website --minify --baseURL https://your-domain.example/
-```
-
-Upload `website/public/` to a static host. Nothing is published automatically.
 The Hugo mounts read the existing app icon and screenshots from `Resources/`
 and `Documentation/Screenshots/`; build with the full repository checked out.
 Hugo generates resized WebP assets and fingerprints the stylesheet.

@@ -72,4 +72,4 @@ swift build -c release
 swift test
 ```
 
-另見[命令列建置步驟](../README.md#build-and-run)、[字串目錄](../Resources/Localizable.xcstrings)、[網站說明](../website/README.md)和[簽署與公證流程](../RELEASING.md)。
+另見[命令列建置步驟](../README.md#build-and-run)、[字串目錄](../Resources/Localizable.xcstrings)和[簽署與公證流程](../RELEASING.md)。
