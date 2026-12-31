@@ -100,7 +100,7 @@
           "$(inherited)",
           "@executable_path/../Frameworks",
         ],
-        "MARKETING_VERSION": "0.6.0",
+        "MARKETING_VERSION": "0.7.0",
         "PRODUCT_BUNDLE_IDENTIFIER[config=Debug]": "app.peterlee.tapdeck.debug",
         "PRODUCT_BUNDLE_IDENTIFIER[config=Release]": "app.peterlee.tapdeck",
         "PRODUCT_MODULE_NAME": "TapDeck",
